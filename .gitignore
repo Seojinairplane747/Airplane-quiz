@@ -1,0 +1,6 @@
+# macOS leftovers from the zip file
+.DS_Store
+__MACOSX/
+
+# scratch folder for pictures before they go into images/
+temporary/

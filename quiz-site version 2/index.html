@@ -1,0 +1,1055 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Quiz</title>
+<style>
+  :root {
+    --ink:#0f2440; --muted:#5d6f86; --line:#dfe7f1; --card:#fff; --soft:#eef3fa; --panel:#f7faff;
+    --navy:#0f2a4a; --navy2:#1a4372; --sun:#ffc83d;
+    --accent:#2563eb; --accent-dark:#1d4fd8; --accent-soft:#e7efff;
+    --good:#1f9d55; --good-bg:#e8f7ee; --good-ink:#145c34;
+    --bad:#d64045;  --bad-bg:#fdecec;  --bad-ink:#8f1f24;
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:"Segoe UI", "Malgun Gothic", system-ui, -apple-system, sans-serif; color:var(--ink);
+         background:linear-gradient(180deg, #9fd0ff 0%, #d9ecff 45%, #f5f9ff 100%) fixed;
+         min-height:100vh; display:flex; align-items:flex-start; justify-content:center; padding:28px 16px; }
+  .card { width:100%; max-width:780px; background:var(--card); border-radius:22px; overflow:hidden;
+          box-shadow:0 18px 50px rgba(15,42,74,.18); }
+
+  /* ---------- header bar ---------- */
+  .board { background:linear-gradient(135deg, var(--navy), var(--navy2)); color:#fff; padding:18px 24px 16px; }
+  .board-top { display:flex; justify-content:space-between; align-items:center; gap:12px; }
+  .board .title { display:flex; align-items:center; gap:8px; font-weight:800; font-size:1.05rem; letter-spacing:.02em; }
+  .board .title svg { color:var(--sun); transform:rotate(45deg); flex:none; }
+  .pill { background:rgba(255,255,255,.12); border:1px solid rgba(255,255,255,.2); border-radius:999px;
+          padding:4px 12px; font-weight:700; white-space:nowrap; font-variant-numeric:tabular-nums; }
+  .pill b { color:var(--sun); }
+  .flight { display:flex; align-items:center; gap:16px; margin-top:14px; }
+  .track { flex:1; height:6px; border-radius:6px; background:rgba(255,255,255,.18); margin:0 14px 0 4px; }
+  .fill { position:relative; height:100%; width:0; border-radius:6px; background:var(--sun); transition:width .7s ease; }
+  .fill svg { position:absolute; right:-13px; top:50%; width:26px; height:26px; color:#fff;
+              transform:translateY(-50%) rotate(90deg); filter:drop-shadow(0 1px 2px rgba(0,0,0,.45)); }
+  .count { min-width:4.5ch; text-align:right; font-weight:700; color:#cfe0f5; font-variant-numeric:tabular-nums; }
+
+  /* ---------- question ---------- */
+  .body { padding:24px; }
+  .qhead { display:flex; align-items:center; flex-wrap:wrap; gap:8px 10px; margin:0 0 6px; }
+  .qnum { color:var(--muted); font-weight:700; font-size:.78rem; letter-spacing:.08em; text-transform:uppercase; }
+  .tag { padding:3px 10px; border-radius:999px; background:var(--soft); color:var(--navy); font-weight:700; font-size:.8rem; }
+  .q { margin:0 0 16px; font-size:1.45rem; line-height:1.3; }
+  .photo { position:relative; margin:0; height:clamp(200px, 48vw, 400px); border-radius:16px; overflow:hidden; background:var(--navy); }
+  .photo .bg { position:absolute; inset:-30px; background-size:cover; background-position:center;
+               filter:blur(22px) brightness(.85); }
+  .photo img { position:relative; display:block; width:100%; height:100%; object-fit:contain; }
+  .photo.broken img { display:none; }
+  .photo.broken::after { content:attr(data-msg); position:absolute; inset:0; display:grid; place-items:center;
+                         color:#fff; font-weight:700; padding:20px; text-align:center; }
+  .credit { margin:6px 0 18px; font-size:.78rem; color:var(--muted); text-align:right; }
+  .credit span + span::before { content:"  |  "; white-space:pre; }
+  .choices + .credit { margin:8px 0 0; text-align:left; }
+
+  .choices { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+  .choice { font:inherit; font-size:1.08rem; text-align:left; color:var(--ink); padding:14px 16px; border-radius:14px;
+            border:2px solid var(--line); background:#fff; cursor:pointer;
+            transition:transform .12s, border-color .2s, box-shadow .2s, background .2s, opacity .2s; }
+  .choice:hover:not(:disabled) { border-color:var(--accent); transform:translateY(-2px); box-shadow:0 6px 16px rgba(37,99,235,.12); }
+  .choice:focus-visible { outline:3px solid var(--accent); outline-offset:2px; }
+  .choice:disabled { cursor:default; }
+  .choice img { display:block; width:100%; aspect-ratio:16/10; object-fit:cover; border-radius:10px; margin-bottom:10px; background:var(--soft); }
+  .choice .row { display:flex; align-items:center; gap:12px; }
+  .badge { flex:none; width:30px; height:30px; border-radius:50%; display:grid; place-items:center;
+           background:var(--soft); color:var(--navy); font-weight:800; font-size:.95rem; }
+  .reveal { display:none; font-weight:700; }
+  .answered .reveal { display:inline; }
+  .answered .choice:not(.correct):not(.wrong) { opacity:.55; }
+  .choice.correct { border-color:var(--good); background:var(--good-bg); opacity:1; }
+  .choice.correct .badge { background:var(--good); color:#fff; }
+  .choice.wrong { border-color:var(--bad); background:var(--bad-bg); }
+  .choice.wrong .badge { background:var(--bad); color:#fff; }
+
+  .feedback { display:none; margin:18px 0 0; padding:14px 16px; border-radius:12px; line-height:1.5; }
+  .feedback.good { display:block; background:var(--good-bg); color:var(--good-ink); }
+  .feedback.bad  { display:block; background:var(--bad-bg);  color:var(--bad-ink); }
+  .actions { display:flex; justify-content:space-between; align-items:center; gap:12px; margin-top:18px; min-height:50px; }
+  .hint { color:var(--muted); font-size:.85rem; }
+  @media (hover:none) { .hint { display:none; } }
+  .next { margin-left:auto; }
+
+  .btn { font:inherit; font-size:1.05rem; font-weight:700; padding:13px 26px; border:0; border-radius:12px; cursor:pointer; white-space:nowrap; }
+  .btn.primary { background:var(--accent); color:#fff; box-shadow:0 6px 16px rgba(37,99,235,.25); }
+  .btn.primary:hover { background:var(--accent-dark); }
+  .btn.primary:disabled { background:#a9b8cf; box-shadow:none; cursor:not-allowed; }
+  .btn.secondary { background:#fff; color:var(--accent-dark); border:2px solid var(--line); }
+  .btn.secondary:hover { border-color:var(--accent); }
+  .btn:focus-visible { outline:3px solid var(--sun); outline-offset:2px; }
+  .hidden { display:none; }
+
+  /* ---------- start screen ---------- */
+  .intro { padding:24px 24px 32px; text-align:center; }
+  .hero { display:grid; gap:8px; height:clamp(170px, 36vw, 270px); margin-bottom:22px;
+          grid-template-columns:minmax(0, 1fr); grid-template-rows:minmax(0, 1fr); }
+  .hero.mosaic { grid-template-columns:minmax(0, 2fr) minmax(0, 1fr); grid-template-rows:minmax(0, 1fr) minmax(0, 1fr); }
+  .hero.mosaic img:first-child { grid-row:span 2; }
+  .hero img { width:100%; height:100%; min-height:0; object-fit:cover; border-radius:14px; background:var(--soft); }
+  .kicker { display:inline-flex; align-items:center; gap:6px; margin:0 0 6px; color:var(--accent);
+            font-weight:800; font-size:.8rem; letter-spacing:.1em; text-transform:uppercase; }
+  .kicker svg { transform:rotate(45deg); }
+  .intro h1, .result h1 { margin:0 0 8px; font-size:clamp(1.8rem, 5vw, 2.4rem); }
+  .sub { margin:0; color:var(--muted); font-size:1.1rem; }
+  .meta { margin:0 0 16px; color:var(--muted); font-weight:600; }
+  .meta.warn { color:var(--bad); }
+  .footnote { margin:22px 0 0; color:var(--muted); font-size:.8rem; }
+
+  /* ---------- player name ---------- */
+  .player-field { margin:22px auto 0; max-width:360px; text-align:left; }
+  .player-field label { display:block; margin:0 0 6px; color:var(--muted); font-size:.78rem; font-weight:700;
+                        letter-spacing:.08em; text-transform:uppercase; }
+  .player-field input { width:100%; font:inherit; font-size:1.1rem; padding:12px 14px; border:2px solid var(--line);
+                        border-radius:12px; color:var(--ink); background:#fff; }
+  .player-field input:focus { outline:none; border-color:var(--accent); box-shadow:0 0 0 3px var(--accent-soft); }
+  .board-right { display:flex; align-items:center; gap:8px; min-width:0; }
+  .pill.player { overflow:hidden; text-overflow:ellipsis; max-width:14ch; font-weight:600; }
+
+  /* ---------- sound settings (gear button) ---------- */
+  .gear { position:fixed; right:16px; bottom:calc(16px + env(safe-area-inset-bottom, 0px)); z-index:20;
+          width:52px; height:52px; border-radius:50%; border:0; cursor:pointer; display:grid; place-items:center;
+          background:var(--navy); color:#fff; box-shadow:0 8px 22px rgba(15,42,74,.35); transition:transform .3s; }
+  .gear:hover { transform:rotate(45deg); }
+  .gear:focus-visible { outline:3px solid var(--sun); outline-offset:3px; }
+  .gear .dot { position:absolute; top:6px; right:6px; width:11px; height:11px; border-radius:50%;
+               background:var(--sun); border:2px solid var(--navy); }
+  .gear.muted .dot { background:#8a9bb3; }
+  .sound-panel { position:fixed; right:16px; bottom:calc(80px + env(safe-area-inset-bottom, 0px)); z-index:20;
+                 width:min(280px, calc(100vw - 32px)); padding:16px; border-radius:16px; background:#fff;
+                 border:1px solid var(--line); box-shadow:0 14px 40px rgba(15,42,74,.25); }
+  .sound-panel[hidden] { display:none; }
+  .sound-panel h3 { margin:0 0 12px; color:var(--muted); font-size:.78rem; letter-spacing:.08em; text-transform:uppercase; }
+  .sound-row { display:flex; align-items:center; justify-content:space-between; gap:12px; font-weight:600; }
+  .switch { position:relative; width:50px; height:28px; border-radius:999px; border:0; cursor:pointer; flex:none;
+            background:#c3cfdf; transition:background .2s; }
+  .switch::after { content:""; position:absolute; top:3px; left:3px; width:22px; height:22px; border-radius:50%;
+                   background:#fff; box-shadow:0 1px 3px rgba(0,0,0,.25); transition:transform .2s; }
+  .switch[aria-checked="true"] { background:var(--good); }
+  .switch[aria-checked="true"]::after { transform:translateX(22px); }
+  .switch:focus-visible { outline:3px solid var(--accent); outline-offset:2px; }
+  .volume { margin-top:14px; }
+  .volume label { display:block; margin-bottom:6px; color:var(--muted); font-size:.85rem; font-weight:600; }
+  .volume input { width:100%; accent-color:var(--accent); }
+  .sound-panel .help { margin:12px 0 0; color:var(--muted); font-size:.78rem; }
+
+  /* ---------- flight settings ---------- */
+  .settings { margin:22px 0 18px; padding:18px; border:1px solid var(--line); border-radius:16px; background:var(--panel);
+              text-align:left; display:grid; gap:18px; }
+  .setting h3 { margin:0 0 8px; color:var(--muted); font-size:.78rem; letter-spacing:.08em; text-transform:uppercase; }
+  .setting .help { margin:8px 0 0; color:var(--muted); font-size:.82rem; }
+  .seg, .chips { display:flex; flex-wrap:wrap; gap:8px; }
+  .seg + .chips { margin-top:12px; padding-top:12px; border-top:1px dashed var(--line); }
+  .opt, .chip { font:inherit; font-size:.92rem; font-weight:600; padding:8px 14px; border-radius:999px;
+                border:2px solid var(--line); background:#fff; color:var(--ink); cursor:pointer; transition:background .15s, border-color .15s; }
+  .opt:hover, .chip:hover { border-color:var(--accent); }
+  .opt:focus-visible, .chip:focus-visible { outline:3px solid var(--accent); outline-offset:2px; }
+  .opt[aria-pressed="true"] { background:var(--navy); border-color:var(--navy); color:#fff; }
+  .chip[aria-pressed="true"] { background:var(--accent-soft); border-color:var(--accent); color:var(--accent-dark); }
+  .chip[aria-pressed="true"]::before { content:"✓ "; }
+  .chip[aria-pressed="false"] { color:var(--muted); }
+
+  /* ---------- results ---------- */
+  .result { text-align:center; }
+  .big { margin:4px 0 0; font-size:clamp(3rem, 10vw, 4.5rem); font-weight:800; color:var(--accent); font-variant-numeric:tabular-nums; }
+  .rank { display:inline-block; margin:6px 0 8px; padding:6px 14px; border-radius:999px; background:var(--navy);
+          color:var(--sun); font-weight:800; letter-spacing:.04em; }
+  .msg { margin:0; font-size:1.15rem; font-weight:600; }
+  .best { margin:6px 0 0; color:var(--muted); font-weight:600; }
+  .log-title { margin:28px 0 10px; text-align:left; font-size:1rem; color:var(--muted); text-transform:uppercase; letter-spacing:.08em; }
+  .log { list-style:none; padding:0; margin:0 0 24px; display:grid; gap:8px; text-align:left; }
+  .log li { display:flex; align-items:center; gap:12px; padding:8px; border:1px solid var(--line); border-radius:12px; }
+  .log img { flex:none; width:72px; height:48px; object-fit:cover; border-radius:8px; background:var(--soft); }
+  .log .txt { flex:1; min-width:0; }
+  .log .a { font-weight:700; }
+  .log .qq { color:var(--muted); font-size:.85rem; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .log .you { color:var(--bad); font-size:.85rem; }
+  .mark { flex:none; width:28px; height:28px; border-radius:50%; display:grid; place-items:center; color:#fff; font-weight:800; }
+  .mark.ok { background:var(--good); } .mark.no { background:var(--bad); }
+  .result-actions { display:flex; justify-content:center; flex-wrap:wrap; gap:10px; }
+
+  @media (max-width:560px) {
+    body { padding:16px; }
+    .body, .intro { padding:18px; }
+    .settings { padding:14px; }
+    .seg, .chips { gap:6px; }
+    .opt, .chip { font-size:.85rem; padding:6px 11px; }
+    .board { padding:16px 18px 14px; }
+    .q { font-size:1.25rem; }
+    .choices:not(.pics) { grid-template-columns:1fr; }
+    .choices.pics { gap:8px; }
+    .choices.pics .choice { padding:8px; font-size:.95rem; }
+    .choices.pics .choice img { margin-bottom:8px; }
+    .choices.pics .row { gap:8px; }
+  }
+</style>
+</head>
+<body>
+<div class="card" id="app"></div>
+
+<button class="gear" id="gear" type="button" aria-label="Sound settings" aria-expanded="false" aria-controls="sound-panel">
+  <svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor" aria-hidden="true"><path d="M19.14 12.94a7.07 7.07 0 0 0 .05-.94 7.07 7.07 0 0 0-.05-.94l2.03-1.58a.5.5 0 0 0 .12-.63l-1.92-3.32a.5.5 0 0 0-.6-.22l-2.39.96a7.03 7.03 0 0 0-1.63-.94l-.36-2.54A.5.5 0 0 0 13.9 2.4h-3.84a.5.5 0 0 0-.49.42l-.36 2.54c-.59.24-1.13.56-1.63.94l-2.39-.96a.5.5 0 0 0-.6.22L2.67 8.88a.5.5 0 0 0 .12.63l2.03 1.58a7.07 7.07 0 0 0 0 1.88l-2.03 1.58a.5.5 0 0 0-.12.63l1.92 3.32c.13.22.39.3.6.22l2.39-.96c.5.38 1.04.7 1.63.94l.36 2.54c.04.24.25.42.49.42h3.84c.24 0 .45-.18.49-.42l.36-2.54c.59-.24 1.13-.56 1.63-.94l2.39.96c.22.08.47 0 .6-.22l1.92-3.32a.5.5 0 0 0-.12-.63zM12 15.6a3.6 3.6 0 1 1 0-7.2 3.6 3.6 0 0 1 0 7.2z"/></svg>
+  <span class="dot" aria-hidden="true"></span>
+</button>
+<div class="sound-panel" id="sound-panel" role="dialog" aria-label="Sound settings" hidden>
+  <h3>Sound settings</h3>
+  <div class="sound-row">
+    <span id="music-label">🎵 Background music</span>
+    <button class="switch" id="music-switch" type="button" role="switch" aria-checked="false" aria-labelledby="music-label"></button>
+  </div>
+  <div class="volume">
+    <label for="music-volume">Volume</label>
+    <input id="music-volume" type="range" min="0" max="100" step="1">
+  </div>
+  <p class="help">Calm "cruising altitude" music with a soft jet-engine hum.</p>
+</div>
+
+<script src="questions.js"></script>
+<script>
+  const app = document.getElementById('app');
+  const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+  const PLANE = '<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5l8 2.5z"/></svg>';
+
+  let screen, order, i, score, streak, bestStreak, answered, current, history;
+
+  // ---------- small helpers ----------
+  function el(tag, cls, text) {
+    const e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text != null) e.textContent = text;
+    return e;
+  }
+  function shuffled(list) {
+    const a = list.slice();
+    for (let k = a.length - 1; k > 0; k--) { const j = Math.floor(Math.random() * (k + 1)); [a[k], a[j]] = [a[j], a[k]]; }
+    return a;
+  }
+  const pickOne = list => list[Math.floor(Math.random() * list.length)];
+  const unique = list => [...new Set(list)];
+  const sameSet = (a, b) => a.length === b.length && a.every(x => b.includes(x));
+  const sentence = (...parts) => parts.filter(Boolean).join(' ');
+  const an = word => /^[AEIOU]/i.test(word) ? 'an' : 'a';
+  const An = word => an(word) === 'an' ? 'An' : 'A';
+  const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+  const related = (a, b) => a.includes(b) || b.includes(a);   // "Boeing 747" vs "Boeing 747 Dreamlifter"
+  const isObj = c => typeof c === 'object' && c !== null;
+  const textOf = c => isObj(c) ? (c.text || '') : String(c);
+  const nameOf = (c, letter) => textOf(c) || (isObj(c) && c.reveal) || 'Picture ' + letter;
+  const imageOf = q => q.image || (isObj(q.choices[q.answer]) && q.choices[q.answer].image) || '';
+
+  function preload(q) {
+    if (!q) return;
+    [q.image, ...q.choices.map(c => isObj(c) && c.image)].filter(Boolean).forEach(src => { new Image().src = src; });
+  }
+
+  // ============================================================
+  //  Question types and home-page settings
+  // ============================================================
+  //  topic  = 'plane' or 'airport' (planes when left out)
+  //  model: true  = the question is about which plane MODEL it is
+  //  custom: true = comes from the hand-written "questions" list
+  //  weight = how often it is picked, cap = the most of it in one round (share of the round)
+  const QUESTION_TYPES = [
+    // --- airports ---
+    { id: 'airport',     label: '🏙️ Name that airport',   topic: 'airport', weight: 3,   cap: .35 },
+    { id: 'where',       label: '📍 Where in the world?', topic: 'airport', weight: 2,   cap: .3 },
+    { id: 'code',        label: '🏷️ Airport codes',       topic: 'airport', weight: 2,   cap: .3 },
+    { id: 'airportfact', label: '⭐ Airport fun facts',   topic: 'airport', weight: 2.5, cap: .35, custom: true },
+    // --- planes ---
+    { id: 'identify',  label: '🔍 Name that plane',     model: true, weight: 4,   cap: .3 },
+    { id: 'picture',   label: '🖼️ Picture pick',        model: true, weight: 2,   cap: .2 },
+    { id: 'truefalse', label: '✅ True or false',        model: true, weight: 1.5, cap: .15 },
+    { id: 'spot',      label: '👀 Spot the difference', model: true, weight: 1.5, cap: .2, custom: true },
+    { id: 'maker',     label: '🏭 Who built it?',        weight: 1.5, cap: .15 },
+    { id: 'engines',   label: '🔢 Count the engines',    weight: 1.5, cap: .15 },
+    { id: 'aisles',    label: '↔️ One aisle or two?',    weight: 1.2, cap: .15 },
+    { id: 'country',   label: '🌍 Airline country',      weight: 1.2, cap: .15 },
+    { id: 'power',     label: '⚙️ Jet or propeller?',    weight: 1,   cap: .1 },
+    { id: 'most',      label: '🏆 Most engines',         weight: 1,   cap: .1 },
+    { id: 'odd',       label: '🧩 Odd one out',          weight: 1,   cap: .1 },
+    { id: 'fact',      label: '⭐ Fun facts',            weight: 2.5, cap: .3, custom: true }
+  ];
+  QUESTION_TYPES.forEach(t => { t.topic = t.topic || 'plane'; });
+  QUESTION_TYPES.sort((a, b) => (a.topic === 'plane' ? 0 : 1) - (b.topic === 'plane' ? 0 : 1));   // planes first on the home page
+  const TYPE_BY_ID = Object.fromEntries(QUESTION_TYPES.map(t => [t.id, t]));
+  const TOPICS = [
+    { id: 'plane',   label: '✈️ Planes' },
+    { id: 'airport', label: '🛫 Airports' },
+    { id: 'both',    label: '🌐 Planes + airports' }
+  ];
+  const topicHas = (s, topic) => s.topic === 'both' || s.topic === topic;
+  const visibleTypes = s => QUESTION_TYPES.filter(t => topicHas(s, t.topic));
+  const activeTypes = s => s.types.filter(id => topicHas(s, TYPE_BY_ID[id].topic));
+  const PRESETS = [
+    { id: 'all',   label: 'Everything',        types: s => visibleTypes(s).map(t => t.id) },
+    { id: 'model', label: 'Plane models only', types: () => QUESTION_TYPES.filter(t => t.model).map(t => t.id), topic: 'plane' }
+  ];
+  const PLANE_FILTERS = [
+    { id: 'all',      label: '✈️ All planes' },
+    { id: 'airliner', label: '🛫 Commercial airliners only' }
+  ];
+  const ROUND_SIZES = unique([6, 12, 20, QUIZ.questionsPerRound || 12]).sort((a, b) => a - b);
+
+  // settings are remembered in this browser (if it allows it)
+  const STORE_KEY = 'aircraft-spotter-settings';
+  let settings = loadSettings();
+  function loadSettings() {
+    const allIds = QUESTION_TYPES.map(t => t.id);
+    const def = { topic: 'both', planes: 'all', types: allIds, count: QUIZ.questionsPerRound || 12 };
+    try {
+      const s = JSON.parse(localStorage.getItem(STORE_KEY) || 'null');
+      if (s && typeof s === 'object') {
+        let types = Array.isArray(s.types) ? s.types.filter(id => TYPE_BY_ID[id]) : def.types;
+        // saved before airports existed: switch the airport types on
+        if (!s.topic) types = unique([...types, ...QUESTION_TYPES.filter(t => t.topic === 'airport').map(t => t.id)]);
+        return {
+          topic: TOPICS.some(t => t.id === s.topic) ? s.topic : def.topic,
+          planes: PLANE_FILTERS.some(f => f.id === s.planes) ? s.planes : def.planes,
+          types,
+          count: ROUND_SIZES.includes(s.count) ? s.count : def.count
+        };
+      }
+    } catch (e) { /* storage blocked: use defaults */ }
+    return def;
+  }
+  function saveSettings() {
+    try { localStorage.setItem(STORE_KEY, JSON.stringify(settings)); } catch (e) { /* ignore */ }
+  }
+
+  // player name, also remembered in this browser
+  const PLAYER_KEY = 'aircraft-spotter-player';
+  let player = '';
+  try { player = localStorage.getItem(PLAYER_KEY) || ''; } catch (e) { /* ignore */ }
+  function savePlayer() {
+    try { localStorage.setItem(PLAYER_KEY, player); } catch (e) { /* ignore */ }
+  }
+
+  // ============================================================
+  //  Automatic questions, made from QUIZ.planes + QUIZ.photos
+  // ============================================================
+  const TYPES = QUIZ.planes || {};
+  const CATALOG = (QUIZ.photos || []).filter(p => {
+    if (!TYPES[p.plane]) console.warn('questions.js: photo uses a plane that is not in "planes":', p.plane);
+    return TYPES[p.plane];
+  }).map(p => ({ ...TYPES[p.plane], ...p, name: p.plane, skip: [...(TYPES[p.plane].skip || []), ...(p.skip || [])] }));
+  // airports, made from QUIZ.airports + QUIZ.airportPhotos
+  const AIRPORTS = QUIZ.airports || {};
+  const AIRPORT_PHOTOS = (QUIZ.airportPhotos || []).filter(p => {
+    if (!AIRPORTS[p.airport]) console.warn('questions.js: airport photo uses an airport that is not in "airports":', p.airport);
+    return AIRPORTS[p.airport];
+  }).map(p => ({ ...AIRPORTS[p.airport], ...p, name: p.airport, skip: [...(AIRPORTS[p.airport].skip || []), ...(p.skip || [])] }));
+  const placeOf = a => a.city === a.country ? a.city : `${a.city}, ${a.country}`;
+  const can = (p, kind) => !p.skip.includes(kind);
+  const fromPhoto = p => ({ image: p.image, credit: p.credit, subject: p.image });
+  const pictureChoice = (p, label) => ({ image: p.image, reveal: label || p.name, credit: p.credit });
+
+  // What the current settings allow: which photos, which plane names, which question types
+  let ctx;
+  function makeContext(s) {
+    const airliners = s.planes === 'airliner';
+    const ok = name => !airliners || TYPES[name].category === 'airliner';
+    return { airliners, types: new Set(activeTypes(s)),
+      catalog: topicHas(s, 'plane') ? CATALOG.filter(p => ok(p.name)) : [], names: Object.keys(TYPES).filter(ok),
+      airportPhotos: topicHas(s, 'airport') ? AIRPORT_PHOTOS : [] };
+  }
+  function customFor(c) {
+    return (QUIZ.questions || []).filter(q => {
+      const type = TYPE_BY_ID[q.type || 'fact'];
+      return type && c.types.has(type.id) && (type.topic === 'airport' || !c.airliners || q.category === 'airliner');
+    });
+  }
+
+  // wrong airport answers (same part of the world first)
+  function wrongAirports(name, n) {
+    const a = AIRPORTS[name];
+    const others = Object.keys(AIRPORTS).filter(x => x !== name);
+    const same = shuffled(others.filter(x => AIRPORTS[x].region === a.region));
+    const rest = shuffled(others.filter(x => AIRPORTS[x].region !== a.region));
+    return [...same.slice(0, 2), ...rest, ...same.slice(2)].slice(0, n);
+  }
+  const EXTRA_CITIES = ['Busan', 'Beijing', 'Shanghai', 'Bangkok', 'Rome', 'Madrid', 'Berlin', 'Chicago', 'Toronto', 'Melbourne', 'Cairo', 'Rio de Janeiro'];
+  const EXTRA_COUNTRIES = ['South Korea', 'Japan', 'China', 'United States', 'United Kingdom', 'France', 'Germany', 'Australia', 'Canada', 'India', 'Italy', 'Spain', 'Brazil', 'Thailand'];
+
+  // wrong answers that look like the right one (same group first)
+  function wrongNames(name, n) {
+    const t = TYPES[name];
+    const others = ctx.names.filter(x => !related(x, name));
+    const same = shuffled(others.filter(x => TYPES[x].group === t.group));
+    const rest = shuffled(others.filter(x => TYPES[x].group !== t.group));
+    return unique([...shuffled(t.lookalikes || []), ...same, ...rest]).slice(0, n);
+  }
+  function mixChoices(right, wrongs) {
+    const choices = shuffled([right, ...wrongs]);
+    return { choices, answer: choices.indexOf(right) };
+  }
+  // n photos of different planes (prefer ones where prefer(p) is true)
+  function differentPlanes(list, n, prefer) {
+    const sorted = prefer ? [...shuffled(list.filter(prefer)), ...shuffled(list.filter(p => !prefer(p)))] : shuffled(list);
+    const picked = [];
+    for (const p of sorted) {
+      if (picked.length === n) break;
+      if (picked.every(q => !related(q.name, p.name))) picked.push(p);
+    }
+    return picked.length === n ? picked : null;
+  }
+
+  // Each maker gets the photos not used yet in this round (already shuffled)
+  // and returns one question, or null if it can't make one.
+  const MAKERS = {
+    // ---------- airports ----------
+    airport(pool, used) {
+      const p = pool.find(p => can(p, 'airport') && !used.has('ap:' + p.name));
+      if (!p) return null;
+      return { ...fromPhoto(p), airportName: p.name,
+        question: pickOne(['Which airport is this?', 'Name that airport!', 'Where did this plane spotter take this photo?']),
+        ...mixChoices(p.name, wrongAirports(p.name, 3)),
+        explain: sentence(`This is ${p.name} in ${placeOf(p)}.`, p.clue) };
+    },
+
+    where(pool, used) {
+      // ask for the city, or for the country when the city is already in the airport's name
+      const askFor = p => !p.name.includes(p.city) ? 'city' : (p.country && !p.name.includes(p.country) ? 'country' : null);
+      const p = pool.find(p => can(p, 'where') && askFor(p) && !used.has('ap:' + p.name));
+      if (!p) return null;
+      const field = askFor(p), right = p[field];
+      const normal = Object.values(AIRPORTS).filter(a => !(a.skip || []).includes('where'));   // not Gibraltar, Sint Maarten...
+      const known = unique([...normal.map(a => a[field]), ...(field === 'city' ? EXTRA_CITIES : EXTRA_COUNTRIES)])
+        .filter(x => x && x !== right && !(field === 'city' && x === p.country));
+      return { ...fromPhoto(p), airportName: p.name,
+        question: `This is ${p.name}. Which ${field} is it in?`,
+        ...mixChoices(right, shuffled(known).slice(0, 3)),
+        explain: sentence(`${p.name} is in ${placeOf(p)}.`, p.clue) };
+    },
+
+    code(pool, used) {
+      // uses the "airports" list directly, so airports without a photo can be asked too
+      const name = shuffled(Object.keys(AIRPORTS)).find(n => AIRPORTS[n].code && !used.has('code:' + n));
+      if (!name) return null;
+      const a = AIRPORTS[name], others = Object.keys(AIRPORTS).filter(n => n !== name);
+      const explain = sentence(`${a.code} is the code for ${name} in ${placeOf(a)}.`, a.codeTip);
+      if (!(a.skip || []).includes('where') && Math.random() < .5) {
+        const cities = unique(others.filter(n => !(AIRPORTS[n].skip || []).includes('where')).map(n => AIRPORTS[n].city))
+          .filter(c => c !== a.city && c !== a.country);
+        return { subject: 'code:' + name, question: `Every airport has a 3-letter code. Which city's airport has the code ${a.code}?`,
+          ...mixChoices(a.city, shuffled(cities).slice(0, 3)), explain };
+      }
+      const codes = unique(others.map(n => AIRPORTS[n].code).filter(Boolean));
+      return { subject: 'code:' + name, question: `What is the 3-letter airport code for ${name}${name.includes(a.city) ? '' : ' in ' + a.city}?`,
+        ...mixChoices(a.code, shuffled(codes).slice(0, 3)), explain };
+    },
+
+    // ---------- planes ----------
+    identify(pool) {
+      const p = pool.find(p => can(p, 'identify'));
+      if (!p) return null;
+      return { ...fromPhoto(p),
+        question: pickOne(['Which plane is this?', 'Name that plane!', 'Spotter check: what plane is this?', 'Can you identify this plane?']),
+        ...mixChoices(p.name, wrongNames(p.name, 3)), explain: p.clue };
+    },
+
+    picture(pool) {
+      const p = pool.find(p => can(p, 'picture'));
+      if (!p) return null;
+      const others = differentPlanes(ctx.catalog.filter(x => !related(x.name, p.name)), 3, x => x.group === p.group);
+      if (!others) return null;
+      const pics = shuffled([p, ...others]);
+      return { subject: p.image,
+        question: pickOne([`Which picture shows the ${p.name}?`, `Tap the ${p.name}!`, `Find the ${p.name}!`]),
+        choices: pics.map(x => pictureChoice(x)), answer: pics.indexOf(p), explain: p.clue };
+    },
+
+    truefalse(pool) {
+      const p = pool.find(p => can(p, 'truefalse'));
+      if (!p) return null;
+      const isTrue = Math.random() < .5;
+      let question, explain;
+      // statements about engines only when "Count the engines" is switched on
+      if (ctx.types.has('engines') && p.engines && can(p, 'engines') && Math.random() < .4) {
+        const n = isTrue ? p.engines : pickOne([1, 2, 3, 4, 6].filter(x => x !== p.engines && Math.abs(x - p.engines) <= 2));
+        question = `True or false: this plane has ${plural(n, 'engine')}.`;
+        explain = sentence(`${An(p.name)} ${p.name} has ${plural(p.engines, 'engine')}.`, p.clue);
+      } else {
+        const shown = isTrue ? p.name : wrongNames(p.name, 1)[0];
+        if (!shown) return null;
+        question = `True or false: this is ${an(shown)} ${shown}.`;
+        explain = sentence(`It's ${an(p.name)} ${p.name}.`, p.clue);
+      }
+      return { ...fromPhoto(p), question, choices: ['True', 'False'], answer: isTrue ? 0 : 1, keepOrder: true, explain };
+    },
+
+    maker(pool) {
+      const p = pool.find(p => can(p, 'maker') && p.maker);
+      if (!p) return null;
+      const known = unique([...ctx.catalog.filter(x => can(x, 'maker')).map(x => x.maker), 'Boeing', 'Airbus', 'Embraer']);
+      const wrongs = unique([...['Boeing', 'Airbus'], ...shuffled(known)]).filter(m => m !== p.maker).slice(0, 3);
+      return { ...fromPhoto(p), question: 'Which company built this plane?',
+        ...mixChoices(p.maker, wrongs), explain: sentence(`This is ${an(p.name)} ${p.name}, built by ${p.maker}.`, p.clue) };
+    },
+
+    engines(pool) {
+      const p = pool.find(p => can(p, 'engines') && p.engines);
+      if (!p) return null;
+      const e = p.engines;
+      const near = [1, 2, 3, 4, 6, 8].filter(n => n !== e).sort((a, b) => Math.abs(a - e) - Math.abs(b - e)).slice(0, 4);
+      const choices = [e, ...shuffled(near).slice(0, 3)].sort((a, b) => a - b).map(String);
+      return { ...fromPhoto(p), keepOrder: true,
+        question: pickOne(['How many engines does this plane have?', 'Count the engines! How many does this plane have?']),
+        choices, answer: choices.indexOf(String(e)),
+        explain: sentence(`${An(p.name)} ${p.name} has ${plural(e, 'engine')}.`, p.clue) };
+    },
+
+    aisles(pool) {
+      const wide = pool.filter(p => can(p, 'aisles') && p.aisles === 2), narrow = pool.filter(p => can(p, 'aisles') && p.aisles === 1);
+      const p = wide.length && (!narrow.length || Math.random() < .5) ? wide[0] : narrow[0];
+      if (!p) return null;
+      return { ...fromPhoto(p), keepOrder: true, question: 'How many aisles does this plane have inside?',
+        choices: ['One aisle (narrow-body)', 'Two aisles (wide-body)'], answer: p.aisles === 2 ? 1 : 0,
+        explain: sentence(p.aisles === 2
+          ? `The ${p.name} is a wide-body plane: it has two aisles, with seats on both sides and in the middle.`
+          : `The ${p.name} is a narrow-body plane: there's just one aisle down the middle.`, p.clue) };
+    },
+
+    country(pool) {
+      const p = pool.find(p => p.airline && p.country);
+      if (!p) return null;
+      const known = unique([...ctx.catalog.map(x => x.country).filter(Boolean),
+        'Japan', 'France', 'United States', 'China', 'Germany', 'Australia', 'Canada', 'Brazil', 'United Kingdom', 'Thailand']);
+      return { ...fromPhoto(p),
+        question: `This plane wears the colors of ${p.airline}. Which country is that airline from?`,
+        ...mixChoices(p.country, shuffled(known.filter(c => c !== p.country)).slice(0, 3)),
+        explain: `${p.airline} is from ${p.country}. The plane is ${an(p.name)} ${p.name}.` };
+    },
+
+    power(pool) {
+      const props = pool.filter(p => p.power === 'propeller'), jets = pool.filter(p => p.power === 'jet');
+      const p = props.length && (!jets.length || Math.random() < .5) ? props[0] : jets[0];
+      if (!p) return null;
+      const prop = p.power === 'propeller';
+      return { ...fromPhoto(p), keepOrder: true,
+        question: 'Does this plane fly with jet engines or propellers?',
+        choices: ['Jet engines', 'Propellers'], answer: prop ? 1 : 0,
+        explain: sentence(prop ? `See the spinning blades? The ${p.name} uses propellers.` : `No propellers here: the ${p.name} uses jet engines.`, p.clue) };
+    },
+
+    most(pool) {
+      const withEngines = ctx.catalog.filter(x => x.engines && can(x, 'engines'));
+      for (let t = 0; t < 40; t++) {
+        const pics = differentPlanes(withEngines, 4);
+        if (!pics) return null;
+        const max = Math.max(...pics.map(x => x.engines));
+        const winners = pics.filter(x => x.engines === max);
+        if (winners.length !== 1 || !pool.includes(winners[0])) continue;
+        const w = winners[0];
+        return { subject: w.image, question: 'Which of these planes has the MOST engines?',
+          choices: pics.map(x => pictureChoice(x, `${x.name}: ${plural(x.engines, 'engine')}`)), answer: pics.indexOf(w),
+          explain: `The ${w.name} has ${plural(w.engines, 'engine')}, the most of these four.` };
+      }
+      return null;
+    },
+
+    odd(pool) {
+      const groups = {};
+      ctx.catalog.filter(x => can(x, 'maker')).forEach(x => (groups[x.maker] = groups[x.maker] || []).push(x));
+      for (const m of shuffled(Object.keys(groups))) {
+        const three = differentPlanes(groups[m], 3);
+        const odd = pool.find(x => can(x, 'maker') && x.maker && x.maker !== m);
+        if (!three || !odd) continue;
+        const pics = shuffled([odd, ...three]);
+        return { subject: odd.image, question: `Which one is NOT made by ${m}?`,
+          choices: pics.map(x => pictureChoice(x)), answer: pics.indexOf(odd),
+          explain: `The ${odd.name} is made by ${odd.maker}. The other three are all ${m} planes.` };
+      }
+      return null;
+    }
+  };
+
+  // Builds one round from the current settings: a random mix of the chosen question types,
+  // never using the same photo twice as the "main" photo.
+  function buildRound() {
+    ctx = makeContext(settings);
+    const total = Math.max(1, settings.count);
+    const autoOn = QUIZ.autoQuestions !== false;
+    const auto = autoOn && (ctx.catalog.length >= 4 || ctx.airportPhotos.length >= 4);
+    const custom = customFor(ctx).map(q => ({ ...q, kind: q.type || 'fact', subject: imageOf(q) || q.question }));
+    if (!auto && !QUIZ.shuffleQuestions) {
+      return custom.slice(0, total).map(q => ({ ...q, tag: q.tag || (TYPE_BY_ID[q.kind] || {}).label }));
+    }
+    const enough = t => t.topic === 'airport' ? Object.keys(AIRPORTS).length >= 4 : ctx.catalog.length >= 4;
+    let kinds = QUESTION_TYPES.filter(t => ctx.types.has(t.id) && (t.custom || (autoOn && enough(t))));
+    const customLeft = shuffled(custom);
+    const used = new Set(), count = {}, round = [];
+    while (round.length < total && kinds.length) {
+      const open = kinds.filter(k => (count[k.id] || 0) < Math.ceil(k.cap * total));
+      const from = open.length ? open : kinds;       // if every type hit its cap, allow more
+      let r = Math.random() * from.reduce((s, k) => s + k.weight, 0);
+      const k = from.find(x => (r -= x.weight) < 0) || from[from.length - 1];
+
+      let q = null;
+      if (k.custom) {
+        const idx = customLeft.findIndex(c => c.kind === k.id && !used.has(c.subject));
+        if (idx >= 0) q = customLeft.splice(idx, 1)[0];
+      } else {
+        const photos = k.topic === 'airport' ? ctx.airportPhotos : ctx.catalog;
+        q = MAKERS[k.id](shuffled(photos.filter(p => !used.has(p.image))), used);
+        if (q) q.kind = k.id;
+      }
+      if (!q || used.has(q.subject)) { kinds = kinds.filter(x => x !== k); continue; }
+      q.tag = q.tag || k.label;
+      used.add(q.subject);
+      if (q.airportName) used.add('ap:' + q.airportName);   // same airport only once per photo question, even with other photos
+      count[k.id] = (count[k.id] || 0) + 1;
+      round.push(q);
+    }
+    // spread them out so the same kind doesn't come twice in a row
+    const out = [];
+    while (round.length) {
+      const n = round.findIndex(q => q.kind !== (out.length && out[out.length - 1].kind));
+      out.push(round.splice(n < 0 ? 0 : n, 1)[0]);
+    }
+    return out;
+  }
+
+  // ---------- header bar with flight-path progress ----------
+  function board(progress) {
+    const total = order.length;
+    const b = el('div', 'board');
+    b.innerHTML = `
+      <div class="board-top"><span class="title">${PLANE}<span></span></span><span class="board-right"><span class="pill player"></span><span class="pill">Score <b></b></span></span></div>
+      <div class="flight"><div class="track"><div class="fill">${PLANE}</div></div><span class="count"></span></div>`;
+    b.querySelector('.title span').textContent = QUIZ.title;
+    b.querySelector('.pill.player').textContent = '👤 ' + player;
+    b.querySelector('.pill b').textContent = score;
+    b.querySelector('.count').textContent = `${Math.min(i + 1, total)} / ${total}`;
+    b.querySelector('.fill').style.width = (progress * 100) + '%';
+    return b;
+  }
+
+  // ---------- start screen with flight settings ----------
+  function intro(focusTopic) {
+    screen = 'intro';
+    document.title = QUIZ.title;
+    app.innerHTML = '';
+    const wrap = el('div', 'intro');
+
+    const startCtx = makeContext(settings);
+    const heroPics = shuffled([...startCtx.catalog, ...startCtx.airportPhotos].map(p => p.image)).slice(0, 3);
+    if (heroPics.length) {
+      const hero = el('div', 'hero' + (heroPics.length === 3 ? ' mosaic' : ''));
+      heroPics.slice(0, heroPics.length === 3 ? 3 : 1).forEach(src => { const im = el('img'); im.src = src; im.alt = ''; hero.appendChild(im); });
+      wrap.appendChild(hero);
+    }
+    const kicker = el('p', 'kicker'); kicker.innerHTML = PLANE + '<span>Ready for takeoff</span>';
+    wrap.appendChild(kicker);
+    wrap.appendChild(el('h1', null, QUIZ.title));
+    if (QUIZ.subtitle) wrap.appendChild(el('p', 'sub', QUIZ.subtitle));
+
+    // --- player name ---
+    const nameBox = el('div', 'player-field');
+    const nameLabel = el('label', null, 'Player name');
+    nameLabel.htmlFor = 'player-name';
+    const nameInput = el('input');
+    nameInput.id = 'player-name';
+    nameInput.type = 'text';
+    nameInput.maxLength = 20;
+    nameInput.placeholder = 'Type your name';
+    nameInput.autocomplete = 'nickname';
+    nameInput.value = player;
+    nameInput.oninput = () => { player = nameInput.value.trim(); savePlayer(); refresh(); };
+    nameInput.onkeydown = e => { if (e.key === 'Enter' && !go.disabled) start(); };
+    nameBox.append(nameLabel, nameInput);
+    wrap.appendChild(nameBox);
+
+    // --- settings panel ---
+    const syncs = [];   // functions that refresh the pressed/unpressed look
+    function optionRow(options, isOn, onPick, cls) {
+      const row = el('div', cls);
+      options.forEach(o => {
+        const b = el('button', cls === 'chips' ? 'chip' : 'opt', o.label);
+        b.type = 'button';
+        b.onclick = () => { onPick(o); changed(); };
+        syncs.push(() => b.setAttribute('aria-pressed', String(isOn(o))));
+        row.appendChild(b);
+      });
+      return row;
+    }
+    function section(title, help, ...rows) {
+      const s = el('div', 'setting');
+      s.appendChild(el('h3', null, title));
+      rows.forEach(r => s.appendChild(r));
+      if (help) s.appendChild(el('p', 'help', help));
+      return s;
+    }
+
+    const panel = el('div', 'settings');
+    const topicRow = optionRow(TOPICS, o => settings.topic === o.id, o => { settings.topic = o.id; saveSettings(); intro(true); }, 'seg');
+    panel.appendChild(section('Quiz topic', null, topicRow));
+    if (topicHas(settings, 'plane')) {
+      panel.appendChild(section('Planes', 'Commercial airliners = passenger and airline planes you see at the airport.',
+        optionRow(PLANE_FILTERS, o => settings.planes === o.id, o => { settings.planes = o.id; }, 'seg')));
+    }
+    // presets and chips only show the types that belong to the chosen topic;
+    // types from the other topic keep their on/off state for later
+    const presets = PRESETS.filter(p => !p.topic || topicHas(settings, p.topic));
+    const hidden = () => settings.types.filter(id => !topicHas(settings, TYPE_BY_ID[id].topic));
+    panel.appendChild(section('Question types',
+      (topicHas(settings, 'plane') ? '"Plane models only" asks just which plane it is. ' : '') + 'Tap a type to switch it on or off.',
+      optionRow(presets, o => sameSet(o.types(settings), activeTypes(settings)), o => { settings.types = [...hidden(), ...o.types(settings)]; }, 'seg'),
+      optionRow(visibleTypes(settings), o => settings.types.includes(o.id),
+        o => { settings.types = settings.types.includes(o.id) ? settings.types.filter(x => x !== o.id) : [...settings.types, o.id]; }, 'chips')));
+    panel.appendChild(section('Questions per flight', null,
+      optionRow(ROUND_SIZES.map(n => ({ id: n, label: String(n) })), o => settings.count === o.id, o => { settings.count = o.id; }, 'seg')));
+    wrap.appendChild(panel);
+
+    const meta = el('p', 'meta');
+    wrap.appendChild(meta);
+    const go = el('button', 'btn primary', 'Start quiz →');
+    go.onclick = start;
+    wrap.appendChild(go);
+    if (QUIZ.footer) wrap.appendChild(el('p', 'footnote', QUIZ.footer));
+    app.appendChild(wrap);
+
+    function changed() { saveSettings(); refresh(); }
+    function refresh() {
+      syncs.forEach(f => f());
+      const none = !activeTypes(settings).length;
+      const n = none ? 0 : buildRound().length;
+      const c = makeContext(settings);
+      const photos = unique([...c.catalog.map(p => p.image), ...c.airportPhotos.map(p => p.image), ...customFor(c).map(imageOf)].filter(Boolean)).length;
+      meta.className = 'meta' + (n && player ? '' : ' warn');
+      meta.textContent = !player ? 'Type your player name to start.'
+        : none ? 'Pick at least one question type to start.'
+        : !n ? 'No questions match these choices. Try switching on more question types.'
+        : n < settings.count ? `Only about ${n} questions fit these choices · ${photos} photos`
+        : `${n} questions per flight · ${photos} photos · new questions every time`;
+      go.disabled = !n || !player;
+    }
+    refresh();
+    if (focusTopic) topicRow.querySelector('[aria-pressed="true"]')?.focus({ preventScroll: true });
+    else if (!player) nameInput.focus();
+  }
+
+  function start() {
+    if (!player) return intro();
+    order = buildRound();
+    if (!order.length) return intro();
+    i = 0; score = 0; streak = 0; bestStreak = 0; history = [];
+    show();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  // ---------- one question ----------
+  function show() {
+    screen = 'question';
+    answered = false;
+    const q = order[i];
+    const total = order.length;
+    const idx = q.choices.map((_, n) => n);
+    const display = QUIZ.shuffleChoices && !q.keepOrder ? shuffled(idx) : idx;
+    current = { q, display, correct: display.indexOf(q.answer) };
+
+    app.innerHTML = '';
+    app.appendChild(board(i / total));
+    const body = el('div', 'body');
+    const head = el('div', 'qhead');
+    head.appendChild(el('span', 'qnum', `Question ${i + 1}`));
+    if (q.tag) head.appendChild(el('span', 'tag', q.tag));
+    body.appendChild(head);
+    body.appendChild(el('h2', 'q', q.question));
+
+    if (q.image) {
+      const fig = el('figure', 'photo');
+      const bg = el('div', 'bg'); bg.style.backgroundImage = `url(${JSON.stringify(q.image)})`;
+      const img = el('img'); img.src = q.image; img.alt = 'Photo for question ' + (i + 1);
+      img.onerror = () => { fig.classList.add('broken'); fig.dataset.msg = 'Image not found: ' + q.image; };
+      fig.append(bg, img);
+      body.appendChild(fig);
+      const cr = el('p', 'credit');
+      if (q.credit) cr.appendChild(el('span', null, '📷 ' + q.credit));
+      body.appendChild(cr);
+    }
+
+    const box = el('div', 'choices');
+    if (q.choices.some(c => isObj(c) && c.image)) box.classList.add('pics');
+    display.forEach((orig, d) => {
+      const c = q.choices[orig];
+      const b = el('button', 'choice'); b.type = 'button';
+      if (isObj(c) && c.image) {
+        const im = el('img'); im.src = c.image; im.alt = textOf(c) || 'Picture ' + LETTERS[d];
+        b.appendChild(im);
+      }
+      const row = el('span', 'row');
+      row.appendChild(el('span', 'badge', LETTERS[d]));
+      if (textOf(c)) row.appendChild(el('span', 'label', textOf(c)));
+      if (isObj(c) && c.reveal) row.appendChild(el('span', 'reveal', c.reveal));
+      b.appendChild(row);
+      b.onclick = () => pick(d);
+      box.appendChild(b);
+    });
+    body.appendChild(box);
+
+    const picCredits = display.map((orig, d) => isObj(q.choices[orig]) && q.choices[orig].credit ? `${LETTERS[d]}: ${q.choices[orig].credit}` : null).filter(Boolean);
+    if (picCredits.length) {
+      const cr = el('p', 'credit');
+      picCredits.forEach((t, n) => cr.appendChild(el('span', null, (n ? '' : '📷 ') + t)));
+      body.appendChild(cr);
+    }
+
+    const fb = el('div', 'feedback'); fb.setAttribute('aria-live', 'polite');
+    body.appendChild(fb);
+    const actions = el('div', 'actions');
+    actions.appendChild(el('span', 'hint', `Tip: press ${LETTERS[0]}–${LETTERS[display.length - 1]} to answer, Enter for next`));
+    const next = el('button', 'btn primary next hidden', i + 1 < total ? 'Next →' : 'See results');
+    next.onclick = goNext;
+    actions.appendChild(next);
+    body.appendChild(actions);
+    app.appendChild(body);
+
+    preload(order[i + 1]);
+  }
+
+  function pick(d) {
+    if (answered) return;
+    answered = true;
+    const { q, display, correct } = current;
+    const ok = d === correct;
+    if (ok) { score++; streak++; bestStreak = Math.max(bestStreak, streak); } else streak = 0;
+
+    const btns = app.querySelectorAll('.choice');
+    btns.forEach(b => b.disabled = true);
+    btns[correct].classList.add('correct');
+    if (!ok) btns[d].classList.add('wrong');
+    app.querySelector('.choices').classList.add('answered');
+
+    history.push({ q, ok, picked: nameOf(q.choices[display[d]], LETTERS[d]), right: nameOf(q.choices[q.answer], LETTERS[correct]) });
+
+    const fb = app.querySelector('.feedback');
+    fb.className = 'feedback ' + (ok ? 'good' : 'bad');
+    const head = ok ? (streak >= 3 ? `✅ Correct! 🔥 ${streak} in a row! ` : '✅ Correct! ') : `❌ Not quite. The answer is ${LETTERS[correct]}. `;
+    fb.appendChild(el('strong', null, head));
+    if (q.explain) fb.appendChild(document.createTextNode(q.explain));
+
+    app.querySelector('.pill b').textContent = score;
+    app.querySelector('.fill').style.width = ((i + 1) / order.length * 100) + '%';
+
+    const next = app.querySelector('.next');
+    next.classList.remove('hidden');
+    next.focus({ preventScroll: true });
+    next.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  }
+
+  function goNext() {
+    i++;
+    if (i < order.length) { show(); window.scrollTo({ top: 0, behavior: 'smooth' }); }
+    else finish();
+  }
+
+  // ---------- results ----------
+  function finish() {
+    screen = 'result';
+    const total = order.length, pct = Math.round(score / total * 100);
+    const [rank, msg] =
+      pct === 100 ? ['Ace Spotter', 'Perfect landing! 🎉'] :
+      pct >= 70   ? ['Senior Spotter', 'Great eyes! 👏'] :
+      pct >= 40   ? ['Junior Spotter', 'Good flight! Keep spotting 💪'] :
+                    ['Trainee Spotter', 'Keep practicing, and read the clues in the explanations! 📚'];
+
+    app.innerHTML = '';
+    i = total - 1;
+    app.appendChild(board(1));
+    const body = el('div', 'body result');
+    body.appendChild(el('h1', null, `Flight complete, ${player}!`));
+    body.appendChild(el('p', 'big', `${score} / ${total}`));
+    body.appendChild(el('span', 'rank', rank));
+    body.appendChild(el('p', 'msg', msg));
+    if (bestStreak >= 2) body.appendChild(el('p', 'best', `Best streak: ${bestStreak} in a row 🔥`));
+
+    body.appendChild(el('h3', 'log-title', 'Your flight log'));
+    const log = el('ul', 'log');
+    history.forEach((h, n) => {
+      const li = el('li');
+      const src = imageOf(h.q);
+      if (src) { const im = el('img'); im.src = src; im.alt = ''; li.appendChild(im); }
+      const txt = el('div', 'txt');
+      txt.appendChild(el('div', 'qq', `${n + 1}. ${h.q.question}`));
+      txt.appendChild(el('div', 'a', 'Answer: ' + h.right));
+      if (!h.ok) txt.appendChild(el('div', 'you', 'You picked: ' + h.picked));
+      li.appendChild(txt);
+      li.appendChild(el('span', 'mark ' + (h.ok ? 'ok' : 'no'), h.ok ? '✓' : '✗'));
+      log.appendChild(li);
+    });
+    body.appendChild(log);
+
+    const actions = el('div', 'result-actions');
+    const again = el('button', 'btn primary', 'Fly again ↻');
+    again.onclick = start;
+    const change = el('button', 'btn secondary', 'Change settings');
+    change.onclick = () => { intro(); window.scrollTo({ top: 0, behavior: 'smooth' }); };
+    actions.append(again, change);
+    body.appendChild(actions);
+    if (QUIZ.footer) body.appendChild(el('p', 'footnote', QUIZ.footer));
+    app.appendChild(body);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  // ---------- keyboard: A-D or 1-4 to answer (T/F for true-or-false), Enter for next ----------
+  document.addEventListener('keydown', e => {
+    if (screen !== 'question' || e.metaKey || e.ctrlKey || e.altKey) return;
+    if (!answered) {
+      const k = e.key.toUpperCase();
+      let d = /^[1-9]$/.test(k) ? Number(k) - 1 : (k.length === 1 ? LETTERS.indexOf(k) : -1);
+      const tf = current.q.choices.length === 2 && current.q.choices[0] === 'True';
+      if (tf && (k === 'T' || k === 'F')) d = k === 'T' ? 0 : 1;
+      if (d >= 0 && d < current.display.length) { e.preventDefault(); pick(d); }
+    } else if (e.key === 'Enter' && document.activeElement?.tagName !== 'BUTTON') {
+      e.preventDefault(); goNext();
+    }
+  });
+
+  // ============================================================
+  //  Background music: made live in the browser (no audio files needed)
+  //  A soft jet-engine cabin hum + airy chords + a gentle chime melody
+  // ============================================================
+  const Music = (() => {
+    const BEAT = 0.6;                                   // seconds per beat
+    const CHORDS = [[48, 55, 64, 71], [45, 52, 60, 67], [41, 48, 57, 64], [43, 50, 59, 62]]; // Cmaj7 Am7 Fmaj7 G
+    const MELODY = [72, 74, 76, 79, 81, 84];            // C major pentatonic
+    const hz = m => 440 * Math.pow(2, (m - 69) / 12);
+    let ac, master, bus, timer, nextTime = 0, step = 0, volume = 0.5, playing = false;
+
+    function setup() {
+      ac = new (window.AudioContext || window.webkitAudioContext)();
+      master = ac.createGain(); master.gain.value = 0; master.connect(ac.destination);
+      bus = ac.createGain(); bus.gain.value = 1; bus.connect(master);
+      // soft echo, like a big open sky
+      const delay = ac.createDelay(); delay.delayTime.value = BEAT * 0.75;
+      const fb = ac.createGain(); fb.gain.value = 0.3;
+      const wet = ac.createGain(); wet.gain.value = 0.35;
+      bus.connect(delay); delay.connect(fb); fb.connect(delay); delay.connect(wet); wet.connect(master);
+
+      // jet-engine cabin hum: brown noise through a low filter that slowly breathes
+      const len = ac.sampleRate * 4, buf = ac.createBuffer(1, len, ac.sampleRate), data = buf.getChannelData(0);
+      let last = 0;
+      for (let n = 0; n < len; n++) { last = (last + 0.02 * (Math.random() * 2 - 1)) / 1.02; data[n] = last * 3.5; }
+      const noise = ac.createBufferSource(); noise.buffer = buf; noise.loop = true;
+      const lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 350;
+      const lfo = ac.createOscillator(), lfoAmt = ac.createGain();
+      lfo.frequency.value = 0.07; lfoAmt.gain.value = 150; lfo.connect(lfoAmt); lfoAmt.connect(lp.frequency);
+      const hum = ac.createGain(); hum.gain.value = 0.35;
+      noise.connect(lp); lp.connect(hum); hum.connect(master);
+      noise.start(); lfo.start();
+    }
+
+    function tone(freq, t, dur, type, vol, attack) {
+      const o = ac.createOscillator(), g = ac.createGain();
+      o.type = type; o.frequency.value = freq;
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.linearRampToValueAtTime(vol, t + attack);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      o.connect(g); g.connect(bus);
+      o.start(t); o.stop(t + dur + 0.1);
+    }
+
+    function playStep(t) {
+      const bar = Math.floor(step / 8) % CHORDS.length, beat = step % 8;
+      const chord = CHORDS[bar];
+      if (beat === 0) {
+        chord.forEach(m => tone(hz(m), t, BEAT * 8 + 1.5, 'sine', 0.05, 1.2));     // warm pad
+        tone(hz(chord[0] - 12), t, BEAT * 4, 'triangle', 0.08, 0.05);              // bass
+      }
+      if (beat === 4) tone(hz(chord[0] - 12), t, BEAT * 4, 'triangle', 0.06, 0.05);
+      if (Math.random() < (beat % 2 ? 0.25 : 0.5)) {                                // chime melody
+        tone(hz(MELODY[Math.floor(Math.random() * MELODY.length)]), t, 1.6, 'sine', 0.06, 0.01);
+      }
+      step++;
+    }
+
+    function tick() {
+      while (nextTime < ac.currentTime + 0.3) { playStep(nextTime); nextTime += BEAT; }
+    }
+
+    return {
+      get playing() { return playing; },
+      start() {
+        if (playing) return;
+        try { if (!ac) setup(); } catch (e) { return; }   // very old browser: no music
+        playing = true;
+        ac.resume();
+        nextTime = ac.currentTime + 0.1;
+        timer = setInterval(tick, 100);
+        master.gain.cancelScheduledValues(ac.currentTime);
+        master.gain.setTargetAtTime(volume, ac.currentTime, 0.6);
+      },
+      stop() {
+        if (!playing) return;
+        playing = false;
+        clearInterval(timer);
+        master.gain.cancelScheduledValues(ac.currentTime);
+        master.gain.setTargetAtTime(0, ac.currentTime, 0.2);
+        setTimeout(() => { if (!playing) ac.suspend(); }, 800);
+      },
+      setVolume(v) {
+        volume = v;
+        if (ac && playing) master.gain.setTargetAtTime(v, ac.currentTime, 0.1);
+      }
+    };
+  })();
+
+  // ---------- gear button + sound panel ----------
+  const SOUND_KEY = 'aircraft-spotter-sound';
+  let sound = { on: true, volume: 50 };
+  try { const s = JSON.parse(localStorage.getItem(SOUND_KEY) || 'null'); if (s) sound = { on: s.on !== false, volume: Number.isFinite(s.volume) ? s.volume : 50 }; } catch (e) { /* ignore */ }
+  const saveSound = () => { try { localStorage.setItem(SOUND_KEY, JSON.stringify(sound)); } catch (e) { /* ignore */ } };
+
+  const gear = document.getElementById('gear');
+  const panel = document.getElementById('sound-panel');
+  const musicSwitch = document.getElementById('music-switch');
+  const musicVolume = document.getElementById('music-volume');
+  musicVolume.value = sound.volume;
+  Music.setVolume(sound.volume / 100 * 0.8);
+
+  function syncSound() {
+    musicSwitch.setAttribute('aria-checked', String(sound.on));
+    gear.classList.toggle('muted', !sound.on);
+    gear.title = sound.on ? 'Sound settings (music on)' : 'Sound settings (music off)';
+  }
+  function setPanel(open) {
+    panel.hidden = !open;
+    gear.setAttribute('aria-expanded', String(open));
+  }
+  gear.onclick = () => setPanel(panel.hidden);
+  musicSwitch.onclick = () => {
+    sound.on = !sound.on; saveSound(); syncSound();
+    sound.on ? Music.start() : Music.stop();
+  };
+  musicVolume.oninput = () => {
+    sound.volume = Number(musicVolume.value); saveSound();
+    Music.setVolume(sound.volume / 100 * 0.8);
+  };
+  document.addEventListener('click', e => {
+    if (!panel.hidden && !panel.contains(e.target) && !gear.contains(e.target)) setPanel(false);
+  });
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && !panel.hidden) { setPanel(false); gear.focus(); }
+  });
+  syncSound();
+
+  // browsers only allow sound after the player clicks or presses a key, so start then
+  function firstTouch() {
+    document.removeEventListener('pointerdown', firstTouch);
+    document.removeEventListener('keydown', firstTouch);
+    if (sound.on) Music.start();
+  }
+  document.addEventListener('pointerdown', firstTouch);
+  document.addEventListener('keydown', firstTouch);
+
+  intro();
+</script>
+</body>
+</html>
