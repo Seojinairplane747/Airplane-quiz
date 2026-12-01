@@ -4,3 +4,6 @@ __MACOSX/
 
 # scratch folder for pictures before they go into images/
 temporary/
+
+# original photos (the quiz uses the resized copies in images/airports/)
+AIRPORT IMAGE/

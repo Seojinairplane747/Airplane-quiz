@@ -37,7 +37,7 @@ const QUIZ = {
   autoQuestions: true,       // false = only use the hand-written questions
   shuffleQuestions: true,    // true = random question order each time
   shuffleChoices: true,      // true = random A/B/C/D order each time
-  footer: "Photos from Wikimedia Commons. Full credits are in images/CREDITS.md.",
+  footer: "Most photos are from Wikimedia Commons. Full credits are in images/CREDITS.md.",
 
   // ---------- facts about each kind of plane ----------
   //  category = "airliner" (commercial passenger/airline plane), "cargo", "military" or "small"
@@ -197,6 +197,8 @@ const QUIZ = {
     "Haneda Airport":                { code: "HND", city: "Tokyo", country: "Japan", region: "asia",
       clue: "Tokyo's airport close to the city center, and one of the busiest airports in the world." },
     "Narita International Airport":  { code: "NRT", city: "Tokyo", country: "Japan", region: "asia" },
+    "Fukuoka Airport":               { code: "FUK", city: "Fukuoka", country: "Japan", region: "asia",
+      clue: "One of the closest big airports to a city center in the world: the subway reaches downtown Fukuoka in about 5 minutes, and planes fly low right over the city!" },
     "Kansai International Airport":  { code: "KIX", city: "Osaka", country: "Japan", region: "asia",
       clue: "It was built on an artificial island in Osaka Bay and opened in 1994. A long bridge connects it to the land." },
     "Hong Kong International Airport": { code: "HKG", city: "Hong Kong", country: "Hong Kong", region: "asia", skip: ["where"],
@@ -205,13 +207,16 @@ const QUIZ = {
       codeTip: "PEK comes from \"Peking\", the old English name for Beijing." },
     "Suvarnabhumi Airport":          { code: "BKK", city: "Bangkok", country: "Thailand", region: "asia",
       codeTip: "BKK was the code of Bangkok's old airport, and the new airport kept it." },
+    "Velana International Airport (Maldives)": { code: "MLE", city: "Malé", country: "Maldives", region: "asia",
+      clue: "The Maldives' main airport fills almost a whole island in the Indian Ocean. Many travellers hop straight onto seaplanes that land on the water at their island hotel!" },
     "Lukla Airport":                 { code: "LUA", city: "Lukla", country: "Nepal", region: "asia",
       clue: "High up in the Himalayas, Lukla's runway is very short and slopes uphill to help planes stop. It's the starting point for climbing Mount Everest." },
 
     // --- Middle East ---
     "Dubai International Airport":   { code: "DXB", city: "Dubai", country: "United Arab Emirates", region: "middleeast",
       clue: "The world's busiest airport for international passengers, and home to Emirates and its huge fleet of A380s." },
-    "Hamad International Airport":   { code: "DOH", city: "Doha", country: "Qatar", region: "middleeast" },
+    "Hamad International Airport":   { code: "DOH", city: "Doha", country: "Qatar", region: "middleeast",
+      clue: "Doha's airport and the home of Qatar Airways, whose purple-tailed planes fill the gates. A giant yellow teddy bear statue, the \"Lamp Bear\", sits inside the terminal!" },
     "Istanbul Airport":              { code: "IST", city: "Istanbul", country: "Türkiye", region: "middleeast" },
 
     // --- Europe ---
@@ -223,6 +228,10 @@ const QUIZ = {
     "Schiphol Airport":              { code: "AMS", city: "Amsterdam", country: "Netherlands", region: "europe",
       clue: "Schiphol is about 3 meters BELOW sea level. It was built on the bottom of a lake that was drained!" },
     "Frankfurt Airport":             { code: "FRA", city: "Frankfurt", country: "Germany", region: "europe" },
+    "Manchester Airport":            { code: "MAN", city: "Manchester", country: "United Kingdom", region: "europe",
+      clue: "The busiest airport in the UK outside London. Next to the runway there's a park for plane spotters, where you can even go inside a real Concorde!" },
+    "Keflavík International Airport": { code: "KEF", city: "Keflavík", country: "Iceland", region: "europe",
+      clue: "Iceland's main airport, about 50 km from the capital Reykjavík, sits on a windy lava field next to the ocean. It's the home of Icelandair." },
     "Gibraltar International Airport": { code: "GIB", city: "Gibraltar", country: "Gibraltar", region: "europe", skip: ["where"],
       clue: "Its runway crosses a busy road! When a plane comes, barriers close and everyone waits, like at a railway crossing." },
     "Barra Airport":                 { code: "BRR", city: "Barra", country: "United Kingdom", region: "europe", skip: ["where"],
@@ -233,11 +242,17 @@ const QUIZ = {
       clue: "Its famous TWA Flight Center, shaped like a bird spreading its wings, opened in 1962 and is now a hotel.",
       codeTip: "JFK stands for John F. Kennedy, a US president." },
     "Los Angeles International Airport": { code: "LAX", city: "Los Angeles", country: "United States", region: "americas",
+      clue: "At night, giant glowing pillars at the entrance change color, and the Theme Building with its big white arches looks like a flying saucer!",
       codeTip: "Airports used to have 2-letter codes, like LA. When codes became 3 letters long, Los Angeles just added an X!" },
     "Hartsfield-Jackson Atlanta International Airport": { code: "ATL", city: "Atlanta", country: "United States", region: "americas",
       clue: "The busiest airport in the world: more than 100 million passengers a year! It's the home of Delta Air Lines." },
     "Denver International Airport":  { code: "DEN", city: "Denver", country: "United States", region: "americas",
       clue: "Its white tent roof has pointy peaks that look like the snowy Rocky Mountains behind it. It's the biggest airport in the USA by land area." },
+    "Washington Dulles International Airport": { code: "IAD", city: "Washington", country: "United States", region: "americas",
+      clue: "Its terminal roof swoops like a giant hammock between tall slanted columns. It was designed by Eero Saarinen, the same architect as JFK's TWA Flight Center!",
+      codeTip: "IAD means \"International Airport Dulles\". Its first code was DIA, but that looked too much like DCA, Washington's other airport, so it was changed." },
+    "Honolulu International Airport": { code: "HNL", city: "Honolulu", country: "United States", region: "americas",
+      clue: "In Hawaii, in the middle of the Pacific Ocean. Its Reef Runway was built out into the sea on top of a coral reef! Today it's officially called Daniel K. Inouye International Airport." },
     "Toronto Pearson International Airport": { code: "YYZ", city: "Toronto", country: "Canada", region: "americas",
       codeTip: "Most Canadian airport codes start with a Y, like YYZ for Toronto and YVR for Vancouver!" },
     "Princess Juliana International Airport": { code: "SXM", city: "Sint Maarten", country: "Sint Maarten", region: "americas", skip: ["where"],
@@ -286,7 +301,31 @@ const QUIZ = {
     { airport: "Denver International Airport",    image: "images/airports/denver.jpg",       credit: "Denver International Airport · Attribution" },
     { airport: "Princess Juliana International Airport", image: "images/airports/maho-beach.jpg", credit: "Richie Diesterheft · CC BY-SA 2.0" },
     { airport: "Sydney Airport",                  image: "images/airports/sydney.jpg",       credit: "Andrew Harvey · CC BY 2.0" },
-    { airport: "Sydney Airport",                  image: "images/airports/sydney-2.jpg",     credit: "Damien Aiello · CC BY-SA 4.0" }
+    { airport: "Sydney Airport",                  image: "images/airports/sydney-2.jpg",     credit: "Damien Aiello · CC BY-SA 4.0" },
+
+    // --- your photos from the "AIRPORT IMAGE" folder (add a credit to each if you know who took it) ---
+    // skip: ["airport"] = the airport's name is written in the photo, so it's not used for "Name that airport"
+    { airport: "Jeju International Airport",      image: "images/airports/jeju-3.jpg", skip: ["airport"] },   // Jeju Air in the snow ("Welcome to JEJU" sign)
+    { airport: "Jeju International Airport",      image: "images/airports/jeju-4.jpg" },                       // aerial with the ocean
+    { airport: "Fukuoka Airport",                 image: "images/airports/fukuoka.jpg", skip: ["airport"] },
+    { airport: "Fukuoka Airport",                 image: "images/airports/fukuoka-2.jpg" },
+    { airport: "Hamad International Airport",     image: "images/airports/doha.jpg" },
+    { airport: "Hamad International Airport",     image: "images/airports/doha-2.jpg" },
+    { airport: "Honolulu International Airport",  image: "images/airports/honolulu.jpg" },
+    { airport: "Honolulu International Airport",  image: "images/airports/honolulu-2.jpg" },
+    { airport: "Honolulu International Airport",  image: "images/airports/honolulu-3.jpg" },
+    { airport: "Washington Dulles International Airport", image: "images/airports/washington-dulles.jpg" },
+    { airport: "Washington Dulles International Airport", image: "images/airports/washington-dulles-2.jpg" },
+    { airport: "Keflavík International Airport",  image: "images/airports/keflavik.jpg" },
+    { airport: "Keflavík International Airport",  image: "images/airports/keflavik-2.jpg" },
+    { airport: "Keflavík International Airport",  image: "images/airports/keflavik-3.jpg" },
+    { airport: "Los Angeles International Airport", image: "images/airports/lax.jpg", skip: ["airport"] },
+    { airport: "Los Angeles International Airport", image: "images/airports/lax-2.jpg" },
+    { airport: "Los Angeles International Airport", image: "images/airports/lax-3.jpg" },
+    { airport: "Heathrow Airport",                image: "images/airports/heathrow-3.jpg" },
+    { airport: "Manchester Airport",              image: "images/airports/manchester.jpg" },
+    { airport: "Velana International Airport (Maldives)", image: "images/airports/maldives.jpg" },
+    { airport: "Velana International Airport (Maldives)", image: "images/airports/maldives-2.jpg" }
   ],
 
   // ---------- hand-written questions ----------
@@ -510,6 +549,14 @@ const QUIZ = {
       choices: ["Land made from the sea, between two islands", "An old rice field in the middle of Seoul", "The top of a mountain", "A frozen river"],
       answer: 0,
       explain: "Workers filled in the shallow sea between Yeongjong and Yongyu islands to make room for the airport, which opened in 2001. You can see the sea all around it in the photo!"
+    },
+    {
+      type: "airportfact", tag: "🏝️ Airport fact",
+      question: "At the Maldives' main airport, many travellers reach their island hotel by...",
+      image: "images/airports/maldives.jpg",
+      choices: ["Seaplane, landing on the water", "Hot-air balloon", "Train under the sea", "Swimming"],
+      answer: 0,
+      explain: "The Maldives is made of more than a thousand small islands in the Indian Ocean. Seaplanes take off right next to the airport and land on the water beside the resorts!"
     },
     {
       type: "airportfact", tag: "🧭 Airport fact",
